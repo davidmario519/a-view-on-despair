@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -lh /Users/giwan/Desktop/data-vis/a-view-of-depair/src/*.svg)",
+      "Bash(awk '{print $5, $NF}')"
+    ]
+  }
+}
