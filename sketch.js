@@ -195,7 +195,9 @@ function draw() {
       ? 2 * t * t
       : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
-    let scrollPos = eased * maxScroll;
+    let treeCenter = (treeZoneTop + treeZoneBottom) / 2 * totalH;
+    let stopScroll = constrain(treeCenter - viewH * (3 / 5), 0, maxScroll);
+    let scrollPos = eased * stopScroll;
     container.style.transform = `translateY(${-scrollPos}px)`;
 
     elements.forEach((el, i) => {
