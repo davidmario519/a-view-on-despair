@@ -3,19 +3,22 @@ const ELEMENT_Y_PERCENTS = [10.614, 34.353, 67.092, 69.933, 90.155, 90.676];
 
 let treeZoneTop, treeZoneBottom;
 
-const TREE_FILES = [
-  'src/tree/Group 1.svg',
-  'src/tree/Group 2.svg',
-  'src/tree/Group 3.svg',
-  'src/tree/Group 4.svg',
-  'src/tree/Group 5.svg',
-  'src/tree/Group 6.svg',
-  'src/tree/Group 7.svg',
-  'src/tree/Group 8.svg',
+const TREE_DATA = [
+  { file: 'src/tree/Group 1.svg', label: 'Under 20' },
+  { file: 'src/tree/Group 2.svg', label: '20s' },
+  { file: 'src/tree/Group 3.svg', label: '30s' },
+  { file: 'src/tree/Group 4.svg', label: '40s' },
+  { file: 'src/tree/Group 5.svg', label: '50s' },
+  { file: 'src/tree/Group 6.svg', label: '60s' },
+  { file: 'src/tree/Group 7.svg', label: '70s' },
+  { file: 'src/tree/Group 8.svg', label: 'Over 80' },
 ];
 
-const BG_DESIGN_H = 3190;  // background SVG original height
-const TREE_RENDER_H = 600; // target render height in px for sharp rasterization
+const BG_DESIGN_H = 3190;
+const TREE_RENDER_H = 600;
+const LABEL_FADE_IN = 1500;  // ms
+const LABEL_STAY = 2500;     // ms
+const LABEL_FADE_OUT = 2000; // ms
 
 let container, canvasWrapper;
 let elements;
@@ -24,25 +27,22 @@ let startTime = null;
 let animationDone = false;
 let ready = false;
 
-let treeImages = [];    // { img, hRatio, aspect }
-let placedTrees = [];   // { img, x, y, w, h }
+let treeImages = [];    // { img, hRatio, aspect, label }
+let placedTrees = [];   // { img, x, y, w, h, label, placedAt }
 
-// Fetch SVGs, scale up their width/height, then loadImage from blob URL
 function loadTreeImages() {
-  let promises = TREE_FILES.map(f =>
-    fetch(f)
+  let promises = TREE_DATA.map(d =>
+    fetch(d.file)
       .then(r => r.text())
       .then(svgText => {
-        // Parse the SVG to read original dimensions
         let parser = new DOMParser();
         let doc = parser.parseFromString(svgText, 'image/svg+xml');
         let svgEl = doc.querySelector('svg');
         let origW = parseFloat(svgEl.getAttribute('width'));
         let origH = parseFloat(svgEl.getAttribute('height'));
         let aspect = origW / origH;
-        let hRatio = origH / BG_DESIGN_H; // height as fraction of background
+        let hRatio = origH / BG_DESIGN_H;
 
-        // Set large pixel dimensions so rasterization is sharp
         let newH = TREE_RENDER_H;
         let newW = Math.round(newH * aspect);
         svgEl.setAttribute('width', newW);
@@ -54,17 +54,15 @@ function loadTreeImages() {
         return new Promise((resolve, reject) => {
           loadImage(url, img => {
             URL.revokeObjectURL(url);
-            resolve({ img, hRatio, aspect });
-          }, () => reject(new Error('Failed to load ' + f)));
+            resolve({ img, hRatio, aspect, label: d.label });
+          }, () => reject(new Error('Failed to load ' + d.file)));
         });
       })
   );
   return Promise.all(promises);
 }
 
-function preload() {
-  // trees are loaded async in setup via loadTreeImages()
-}
+function preload() {}
 
 function setup() {
   container = document.getElementById('container');
@@ -84,7 +82,6 @@ function setup() {
   canvas.parent('canvas-wrapper');
   clear();
 
-  // Load tree SVGs at high resolution
   loadTreeImages().then(imgs => {
     treeImages = imgs;
     checkAllLoaded();
@@ -111,7 +108,7 @@ function setup() {
 function checkAllLoaded() {
   let domImages = document.querySelectorAll('#container img');
   let allDomLoaded = [...domImages].every(img => img.complete);
-  if (allDomLoaded && treeImages.length === TREE_FILES.length) {
+  if (allDomLoaded && treeImages.length === TREE_DATA.length) {
     onAllLoaded();
   }
 }
@@ -128,27 +125,24 @@ function mousePressed() {
     return;
   }
 
-  if (!animationDone) return;
-
-  let my = mouseY;
-  let mx = mouseX;
-
-  let zoneTop = treeZoneTop * totalH;
-  let zoneBottom = treeZoneBottom * totalH;
-
-  if (my >= zoneTop && my <= zoneBottom) {
-    placeTree(mx, my);
-  }
-}
-
-function mouseDragged() {
   if (!animationDone || treeImages.length === 0) return;
 
   let zoneTop = treeZoneTop * totalH;
   let zoneBottom = treeZoneBottom * totalH;
 
   if (mouseY >= zoneTop && mouseY <= zoneBottom) {
-    placeTree(mouseX, mouseY);
+    let tree = random(treeImages);
+    let treeH = totalH * tree.hRatio;
+    let treeW = treeH * tree.aspect;
+    placedTrees.push({
+      img: tree.img,
+      x: mouseX - treeW / 2,
+      y: mouseY - treeH,
+      w: treeW,
+      h: treeH,
+      label: tree.label,
+      placedAt: millis(),
+    });
   }
 }
 
@@ -158,31 +152,42 @@ function keyPressed() {
   }
 }
 
-function placeTree(mx, my) {
-  let tree = random(treeImages);
-  let treeH = totalH * tree.hRatio;
-  let treeW = treeH * tree.aspect;
-  placedTrees.push({
-    img: tree.img,
-    x: mx - treeW / 2,
-    y: my - treeH,
-    w: treeW,
-    h: treeH,
-  });
-}
-
 function draw() {
   clear();
+  let now = millis();
 
-  // draw placed trees
   for (let t of placedTrees) {
     image(t.img, t.x, t.y, t.w, t.h);
+
+    // label fade: in → stay → out
+    let elapsed = now - t.placedAt;
+    let alpha = 0;
+    if (elapsed < LABEL_FADE_IN) {
+      alpha = elapsed / LABEL_FADE_IN;
+    } else if (elapsed < LABEL_FADE_IN + LABEL_STAY) {
+      alpha = 1;
+    } else {
+      alpha = 1 - (elapsed - LABEL_FADE_IN - LABEL_STAY) / LABEL_FADE_OUT;
+    }
+    alpha = constrain(alpha, 0, 1);
+
+    if (alpha > 0) {
+      push();
+      fill(255, alpha * 180);
+      noStroke();
+      textAlign(CENTER, BOTTOM);
+      textFont('Georgia');
+      textStyle(ITALIC);
+      textSize(t.h * 0.12);
+      text(t.label, t.x + t.w / 2, t.y - t.h * 0.08);
+      pop();
+    }
   }
 
   if (!ready || startTime === null) return;
 
   if (!animationDone) {
-    let elapsed = millis() - startTime;
+    let elapsed = now - startTime;
     let t = constrain(elapsed / DURATION, 0, 1);
 
     let eased = t < 0.5
