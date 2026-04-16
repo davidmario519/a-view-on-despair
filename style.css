@@ -62,3 +62,22 @@ html, body {
 canvas {
   display: block;
 }
+
+#help-msg {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.6;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+
+#help-msg.visible {
+  opacity: 1;
+}

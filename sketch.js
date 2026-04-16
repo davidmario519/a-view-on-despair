@@ -67,6 +67,7 @@ function preload() {}
 function setup() {
   container = document.getElementById('container');
   canvasWrapper = document.getElementById('canvas-wrapper');
+
   elements = document.querySelectorAll('.element');
   let bgEl = document.getElementById('bg');
 
@@ -178,7 +179,7 @@ function draw() {
       textAlign(CENTER, BOTTOM);
       textFont('Georgia');
       textStyle(ITALIC);
-      textSize(t.h * 0.12);
+      textSize(t.h * 0.2);
       text(t.label, t.x + t.w / 2, t.y - t.h * 0.08);
       pop();
     }
@@ -208,6 +209,7 @@ function draw() {
       animationDone = true;
       elements.forEach(el => el.classList.add('visible'));
       canvasWrapper.style.pointerEvents = 'auto';
+      document.getElementById('help-msg').classList.add('visible');
       cursor(HAND);
     }
   }
